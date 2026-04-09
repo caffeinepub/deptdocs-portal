@@ -1,0 +1,109 @@
+type _ImmutableObjectStorageRefillResult = 
+ record {
+   success: opt bool;
+   topped_up_amount: opt nat;
+ };
+type _ImmutableObjectStorageRefillInformation = record {
+                                                  proposed_top_up_amount:
+                                                   opt nat;};
+type _ImmutableObjectStorageCreateCertificateResult = 
+ record {
+   blob_hash: text;
+   method: text;
+ };
+type UserRole = 
+ variant {
+   admin;
+   guest;
+   user;
+ };
+type Timestamp = int;
+type SortOrder = 
+ variant {
+   Asc;
+   Desc;
+ };
+type SortField = 
+ variant {
+   Name;
+   UploadDate;
+ };
+type Section = 
+ record {
+   color: text;
+   id: nat;
+   isBuiltIn: bool;
+   name: text;
+   owner: principal;
+ };
+type ListDocumentsFilter = 
+ record {
+   keyword: opt text;
+   sectionId: opt nat;
+   sortField: SortField;
+   sortOrder: SortOrder;
+ };
+type ExternalBlob = blob;
+type DocumentInput = 
+ record {
+   "blob": ExternalBlob;
+   description: text;
+   fileSize: nat;
+   name: text;
+   sectionId: nat;
+ };
+type DocumentId = nat;
+type Document = 
+ record {
+   "blob": ExternalBlob;
+   description: text;
+   fileSize: nat;
+   id: DocumentId;
+   name: text;
+   sectionId: nat;
+   uploadDate: Timestamp;
+   uploader: principal;
+   uploaderName: text;
+ };
+service : {
+  _immutableObjectStorageBlobsAreLive: (hashes: vec blob) -> (vec bool) query;
+  _immutableObjectStorageBlobsToDelete: () -> (vec blob) query;
+  _immutableObjectStorageConfirmBlobDeletion: (blobs: vec blob) -> ();
+  _immutableObjectStorageCreateCertificate: (blobHash: text) ->
+   (_ImmutableObjectStorageCreateCertificateResult);
+  _immutableObjectStorageRefillCashier: (refillInformation:
+   opt _ImmutableObjectStorageRefillInformation) ->
+   (_ImmutableObjectStorageRefillResult);
+  _immutableObjectStorageUpdateGatewayPrincipals: () -> ();
+  _initializeAccessControl: () -> ();
+  assignCallerUserRole: (user: principal, role: UserRole) -> ();
+  createSection: (name: text, color: text) ->
+   (variant {
+      err: text;
+      ok: Section;
+    });
+  deleteDocument: (id: DocumentId) -> (bool);
+  deleteSection: (id: nat) -> (variant {
+                                 err: text;
+                                 ok;
+                               });
+  getAccentColour: () -> (text) query;
+  getCallerUserProfile: () -> (opt record {name: text;}) query;
+  getCallerUserRole: () -> (UserRole) query;
+  getDocument: (id: DocumentId) -> (opt Document) query;
+  getUserProfile: (user: principal) -> (opt record {name: text;}) query;
+  isCallerAdmin: () -> (bool) query;
+  listDocuments: (filter: ListDocumentsFilter) -> (vec Document) query;
+  listSections: () -> (vec Section) query;
+  saveCallerUserProfile: (profile: record {name: text;}) -> ();
+  setAccentColour: (colour: text) -> (variant {
+                                        err: text;
+                                        ok;
+                                      });
+  updateSection: (id: nat, name: text, color: text) ->
+   (variant {
+      err: text;
+      ok: Section;
+    });
+  uploadDocument: (input: DocumentInput) -> (Document);
+}
