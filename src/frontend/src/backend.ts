@@ -89,13 +89,6 @@ export class ExternalBlob {
         return this;
     }
 }
-export interface DocumentInput {
-    blob: ExternalBlob;
-    name: string;
-    description: string;
-    fileSize: bigint;
-    sectionId: bigint;
-}
 export type Timestamp = bigint;
 export interface ListDocumentsFilter {
     sortField: SortField;
@@ -110,14 +103,6 @@ export interface _ImmutableObjectStorageCreateCertificateResult {
     method: string;
     blob_hash: string;
 }
-export interface Section {
-    id: bigint;
-    owner: Principal;
-    name: string;
-    color: string;
-    isBuiltIn: boolean;
-}
-export type DocumentId = bigint;
 export interface Document {
     id: DocumentId;
     uploaderName: string;
@@ -129,9 +114,35 @@ export interface Document {
     uploader: Principal;
     uploadDate: Timestamp;
 }
+export interface AuditLogEntry {
+    id: bigint;
+    action: AuditAction;
+    targetPrincipal: Principal;
+    timestamp: Timestamp;
+    actorPrincipal: Principal;
+}
 export interface _ImmutableObjectStorageRefillResult {
     success?: boolean;
     topped_up_amount?: bigint;
+}
+export interface DocumentInput {
+    blob: ExternalBlob;
+    name: string;
+    description: string;
+    fileSize: bigint;
+    sectionId: bigint;
+}
+export type DocumentId = bigint;
+export interface Section {
+    id: bigint;
+    owner: Principal;
+    name: string;
+    color: string;
+    isBuiltIn: boolean;
+}
+export enum AuditAction {
+    RevokeAdmin = "RevokeAdmin",
+    GrantAdmin = "GrantAdmin"
 }
 export enum SortField {
     Name = "Name",
@@ -155,6 +166,13 @@ export interface backendInterface {
     _immutableObjectStorageUpdateGatewayPrincipals(): Promise<void>;
     _initializeAccessControl(): Promise<void>;
     assignCallerUserRole(user: Principal, role: UserRole): Promise<void>;
+    assignUserRole(user: Principal, role: UserRole): Promise<{
+        __kind__: "ok";
+        ok: null;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
     createSection(name: string, color: string): Promise<{
         __kind__: "ok";
         ok: Section;
@@ -171,6 +189,7 @@ export interface backendInterface {
         err: string;
     }>;
     getAccentColour(): Promise<string>;
+    getAdminLimit(): Promise<bigint>;
     getCallerUserProfile(): Promise<{
         name: string;
     } | null>;
@@ -180,12 +199,25 @@ export interface backendInterface {
         name: string;
     } | null>;
     isCallerAdmin(): Promise<boolean>;
+    listAuditLog(): Promise<Array<AuditLogEntry>>;
     listDocuments(filter: ListDocumentsFilter): Promise<Array<Document>>;
     listSections(): Promise<Array<Section>>;
+    listUsers(): Promise<Array<{
+        principal: Principal;
+        name: string;
+        role: UserRole;
+    }>>;
     saveCallerUserProfile(profile: {
         name: string;
     }): Promise<void>;
     setAccentColour(colour: string): Promise<{
+        __kind__: "ok";
+        ok: null;
+    } | {
+        __kind__: "err";
+        err: string;
+    }>;
+    setAdminLimit(newLimit: bigint): Promise<{
         __kind__: "ok";
         ok: null;
     } | {
@@ -201,7 +233,7 @@ export interface backendInterface {
     }>;
     uploadDocument(input: DocumentInput): Promise<Document>;
 }
-import type { Document as _Document, DocumentId as _DocumentId, DocumentInput as _DocumentInput, ExternalBlob as _ExternalBlob, ListDocumentsFilter as _ListDocumentsFilter, Section as _Section, SortField as _SortField, SortOrder as _SortOrder, Timestamp as _Timestamp, UserRole as _UserRole, _ImmutableObjectStorageRefillInformation as __ImmutableObjectStorageRefillInformation, _ImmutableObjectStorageRefillResult as __ImmutableObjectStorageRefillResult } from "./declarations/backend.did.d.ts";
+import type { AuditAction as _AuditAction, AuditLogEntry as _AuditLogEntry, Document as _Document, DocumentId as _DocumentId, DocumentInput as _DocumentInput, ExternalBlob as _ExternalBlob, ListDocumentsFilter as _ListDocumentsFilter, Section as _Section, SortField as _SortField, SortOrder as _SortOrder, Timestamp as _Timestamp, UserRole as _UserRole, _ImmutableObjectStorageRefillInformation as __ImmutableObjectStorageRefillInformation, _ImmutableObjectStorageRefillResult as __ImmutableObjectStorageRefillResult } from "./declarations/backend.did.d.ts";
 export class Backend implements backendInterface {
     constructor(private actor: ActorSubclass<_SERVICE>, private _uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, private _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, private processError?: (error: unknown) => never){}
     async _immutableObjectStorageBlobsAreLive(arg0: Array<Uint8Array>): Promise<Array<boolean>> {
@@ -316,6 +348,26 @@ export class Backend implements backendInterface {
             return result;
         }
     }
+    async assignUserRole(arg0: Principal, arg1: UserRole): Promise<{
+        __kind__: "ok";
+        ok: null;
+    } | {
+        __kind__: "err";
+        err: string;
+    }> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.assignUserRole(arg0, to_candid_UserRole_n8(this._uploadFile, this._downloadFile, arg1));
+                return from_candid_variant_n10(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.assignUserRole(arg0, to_candid_UserRole_n8(this._uploadFile, this._downloadFile, arg1));
+            return from_candid_variant_n10(this._uploadFile, this._downloadFile, result);
+        }
+    }
     async createSection(arg0: string, arg1: string): Promise<{
         __kind__: "ok";
         ok: Section;
@@ -326,14 +378,14 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.createSection(arg0, arg1);
-                return from_candid_variant_n10(this._uploadFile, this._downloadFile, result);
+                return from_candid_variant_n11(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.createSection(arg0, arg1);
-            return from_candid_variant_n10(this._uploadFile, this._downloadFile, result);
+            return from_candid_variant_n11(this._uploadFile, this._downloadFile, result);
         }
     }
     async deleteDocument(arg0: DocumentId): Promise<boolean> {
@@ -360,14 +412,14 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.deleteSection(arg0);
-                return from_candid_variant_n11(this._uploadFile, this._downloadFile, result);
+                return from_candid_variant_n10(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.deleteSection(arg0);
-            return from_candid_variant_n11(this._uploadFile, this._downloadFile, result);
+            return from_candid_variant_n10(this._uploadFile, this._downloadFile, result);
         }
     }
     async getAccentColour(): Promise<string> {
@@ -381,6 +433,20 @@ export class Backend implements backendInterface {
             }
         } else {
             const result = await this.actor.getAccentColour();
+            return result;
+        }
+    }
+    async getAdminLimit(): Promise<bigint> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getAdminLimit();
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getAdminLimit();
             return result;
         }
     }
@@ -458,18 +524,32 @@ export class Backend implements backendInterface {
             return result;
         }
     }
-    async listDocuments(arg0: ListDocumentsFilter): Promise<Array<Document>> {
+    async listAuditLog(): Promise<Array<AuditLogEntry>> {
         if (this.processError) {
             try {
-                const result = await this.actor.listDocuments(to_candid_ListDocumentsFilter_n19(this._uploadFile, this._downloadFile, arg0));
-                return from_candid_vec_n25(this._uploadFile, this._downloadFile, result);
+                const result = await this.actor.listAuditLog();
+                return from_candid_vec_n19(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.listDocuments(to_candid_ListDocumentsFilter_n19(this._uploadFile, this._downloadFile, arg0));
-            return from_candid_vec_n25(this._uploadFile, this._downloadFile, result);
+            const result = await this.actor.listAuditLog();
+            return from_candid_vec_n19(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async listDocuments(arg0: ListDocumentsFilter): Promise<Array<Document>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.listDocuments(to_candid_ListDocumentsFilter_n24(this._uploadFile, this._downloadFile, arg0));
+                return from_candid_vec_n30(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.listDocuments(to_candid_ListDocumentsFilter_n24(this._uploadFile, this._downloadFile, arg0));
+            return from_candid_vec_n30(this._uploadFile, this._downloadFile, result);
         }
     }
     async listSections(): Promise<Array<Section>> {
@@ -484,6 +564,24 @@ export class Backend implements backendInterface {
         } else {
             const result = await this.actor.listSections();
             return result;
+        }
+    }
+    async listUsers(): Promise<Array<{
+        principal: Principal;
+        name: string;
+        role: UserRole;
+    }>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.listUsers();
+                return from_candid_vec_n31(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.listUsers();
+            return from_candid_vec_n31(this._uploadFile, this._downloadFile, result);
         }
     }
     async saveCallerUserProfile(arg0: {
@@ -512,14 +610,34 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.setAccentColour(arg0);
-                return from_candid_variant_n11(this._uploadFile, this._downloadFile, result);
+                return from_candid_variant_n10(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.setAccentColour(arg0);
-            return from_candid_variant_n11(this._uploadFile, this._downloadFile, result);
+            return from_candid_variant_n10(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async setAdminLimit(arg0: bigint): Promise<{
+        __kind__: "ok";
+        ok: null;
+    } | {
+        __kind__: "err";
+        err: string;
+    }> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.setAdminLimit(arg0);
+                return from_candid_variant_n10(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.setAdminLimit(arg0);
+            return from_candid_variant_n10(this._uploadFile, this._downloadFile, result);
         }
     }
     async updateSection(arg0: bigint, arg1: string, arg2: string): Promise<{
@@ -532,30 +650,36 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.updateSection(arg0, arg1, arg2);
-                return from_candid_variant_n10(this._uploadFile, this._downloadFile, result);
+                return from_candid_variant_n11(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.updateSection(arg0, arg1, arg2);
-            return from_candid_variant_n10(this._uploadFile, this._downloadFile, result);
+            return from_candid_variant_n11(this._uploadFile, this._downloadFile, result);
         }
     }
     async uploadDocument(arg0: DocumentInput): Promise<Document> {
         if (this.processError) {
             try {
-                const result = await this.actor.uploadDocument(await to_candid_DocumentInput_n26(this._uploadFile, this._downloadFile, arg0));
+                const result = await this.actor.uploadDocument(await to_candid_DocumentInput_n33(this._uploadFile, this._downloadFile, arg0));
                 return from_candid_Document_n16(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.uploadDocument(await to_candid_DocumentInput_n26(this._uploadFile, this._downloadFile, arg0));
+            const result = await this.actor.uploadDocument(await to_candid_DocumentInput_n33(this._uploadFile, this._downloadFile, arg0));
             return from_candid_Document_n16(this._uploadFile, this._downloadFile, result);
         }
     }
+}
+function from_candid_AuditAction_n22(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _AuditAction): AuditAction {
+    return from_candid_variant_n23(_uploadFile, _downloadFile, value);
+}
+function from_candid_AuditLogEntry_n20(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _AuditLogEntry): AuditLogEntry {
+    return from_candid_record_n21(_uploadFile, _downloadFile, value);
 }
 async function from_candid_Document_n16(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _Document): Promise<Document> {
     return await from_candid_record_n17(_uploadFile, _downloadFile, value);
@@ -618,6 +742,42 @@ async function from_candid_record_n17(_uploadFile: (file: ExternalBlob) => Promi
         uploadDate: value.uploadDate
     };
 }
+function from_candid_record_n21(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    id: bigint;
+    action: _AuditAction;
+    targetPrincipal: Principal;
+    timestamp: _Timestamp;
+    actorPrincipal: Principal;
+}): {
+    id: bigint;
+    action: AuditAction;
+    targetPrincipal: Principal;
+    timestamp: Timestamp;
+    actorPrincipal: Principal;
+} {
+    return {
+        id: value.id,
+        action: from_candid_AuditAction_n22(_uploadFile, _downloadFile, value.action),
+        targetPrincipal: value.targetPrincipal,
+        timestamp: value.timestamp,
+        actorPrincipal: value.actorPrincipal
+    };
+}
+function from_candid_record_n32(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    principal: Principal;
+    name: string;
+    role: _UserRole;
+}): {
+    principal: Principal;
+    name: string;
+    role: UserRole;
+} {
+    return {
+        principal: value.principal,
+        name: value.name,
+        role: from_candid_UserRole_n13(_uploadFile, _downloadFile, value.role)
+    };
+}
 function from_candid_record_n5(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     success: [] | [boolean];
     topped_up_amount: [] | [bigint];
@@ -631,12 +791,12 @@ function from_candid_record_n5(_uploadFile: (file: ExternalBlob) => Promise<Uint
     };
 }
 function from_candid_variant_n10(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
-    ok: _Section;
+    ok: null;
 } | {
     err: string;
 }): {
     __kind__: "ok";
-    ok: Section;
+    ok: null;
 } | {
     __kind__: "err";
     err: string;
@@ -650,12 +810,12 @@ function from_candid_variant_n10(_uploadFile: (file: ExternalBlob) => Promise<Ui
     } : value;
 }
 function from_candid_variant_n11(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
-    ok: null;
+    ok: _Section;
 } | {
     err: string;
 }): {
     __kind__: "ok";
-    ok: null;
+    ok: Section;
 } | {
     __kind__: "err";
     err: string;
@@ -677,23 +837,44 @@ function from_candid_variant_n14(_uploadFile: (file: ExternalBlob) => Promise<Ui
 }): UserRole {
     return "admin" in value ? UserRole.admin : "user" in value ? UserRole.user : "guest" in value ? UserRole.guest : value;
 }
-async function from_candid_vec_n25(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_Document>): Promise<Array<Document>> {
+function from_candid_variant_n23(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    RevokeAdmin: null;
+} | {
+    GrantAdmin: null;
+}): AuditAction {
+    return "RevokeAdmin" in value ? AuditAction.RevokeAdmin : "GrantAdmin" in value ? AuditAction.GrantAdmin : value;
+}
+function from_candid_vec_n19(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_AuditLogEntry>): Array<AuditLogEntry> {
+    return value.map((x)=>from_candid_AuditLogEntry_n20(_uploadFile, _downloadFile, x));
+}
+async function from_candid_vec_n30(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_Document>): Promise<Array<Document>> {
     return await Promise.all(value.map(async (x)=>await from_candid_Document_n16(_uploadFile, _downloadFile, x)));
 }
-async function to_candid_DocumentInput_n26(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: DocumentInput): Promise<_DocumentInput> {
-    return await to_candid_record_n27(_uploadFile, _downloadFile, value);
+function from_candid_vec_n31(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<{
+    principal: Principal;
+    name: string;
+    role: _UserRole;
+}>): Array<{
+    principal: Principal;
+    name: string;
+    role: UserRole;
+}> {
+    return value.map((x)=>from_candid_record_n32(_uploadFile, _downloadFile, x));
 }
-async function to_candid_ExternalBlob_n28(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: ExternalBlob): Promise<_ExternalBlob> {
+async function to_candid_DocumentInput_n33(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: DocumentInput): Promise<_DocumentInput> {
+    return await to_candid_record_n34(_uploadFile, _downloadFile, value);
+}
+async function to_candid_ExternalBlob_n35(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: ExternalBlob): Promise<_ExternalBlob> {
     return await _uploadFile(value);
 }
-function to_candid_ListDocumentsFilter_n19(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: ListDocumentsFilter): _ListDocumentsFilter {
-    return to_candid_record_n20(_uploadFile, _downloadFile, value);
+function to_candid_ListDocumentsFilter_n24(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: ListDocumentsFilter): _ListDocumentsFilter {
+    return to_candid_record_n25(_uploadFile, _downloadFile, value);
 }
-function to_candid_SortField_n21(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: SortField): _SortField {
-    return to_candid_variant_n22(_uploadFile, _downloadFile, value);
+function to_candid_SortField_n26(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: SortField): _SortField {
+    return to_candid_variant_n27(_uploadFile, _downloadFile, value);
 }
-function to_candid_SortOrder_n23(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: SortOrder): _SortOrder {
-    return to_candid_variant_n24(_uploadFile, _downloadFile, value);
+function to_candid_SortOrder_n28(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: SortOrder): _SortOrder {
+    return to_candid_variant_n29(_uploadFile, _downloadFile, value);
 }
 function to_candid_UserRole_n8(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: UserRole): _UserRole {
     return to_candid_variant_n9(_uploadFile, _downloadFile, value);
@@ -704,7 +885,7 @@ function to_candid__ImmutableObjectStorageRefillInformation_n2(_uploadFile: (fil
 function to_candid_opt_n1(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _ImmutableObjectStorageRefillInformation | null): [] | [__ImmutableObjectStorageRefillInformation] {
     return value === null ? candid_none() : candid_some(to_candid__ImmutableObjectStorageRefillInformation_n2(_uploadFile, _downloadFile, value));
 }
-function to_candid_record_n20(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function to_candid_record_n25(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     sortField: SortField;
     sortOrder: SortOrder;
     sectionId?: bigint;
@@ -716,13 +897,22 @@ function to_candid_record_n20(_uploadFile: (file: ExternalBlob) => Promise<Uint8
     keyword: [] | [string];
 } {
     return {
-        sortField: to_candid_SortField_n21(_uploadFile, _downloadFile, value.sortField),
-        sortOrder: to_candid_SortOrder_n23(_uploadFile, _downloadFile, value.sortOrder),
+        sortField: to_candid_SortField_n26(_uploadFile, _downloadFile, value.sortField),
+        sortOrder: to_candid_SortOrder_n28(_uploadFile, _downloadFile, value.sortOrder),
         sectionId: value.sectionId ? candid_some(value.sectionId) : candid_none(),
         keyword: value.keyword ? candid_some(value.keyword) : candid_none()
     };
 }
-async function to_candid_record_n27(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function to_candid_record_n3(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    proposed_top_up_amount?: bigint;
+}): {
+    proposed_top_up_amount: [] | [bigint];
+} {
+    return {
+        proposed_top_up_amount: value.proposed_top_up_amount ? candid_some(value.proposed_top_up_amount) : candid_none()
+    };
+}
+async function to_candid_record_n34(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     blob: ExternalBlob;
     name: string;
     description: string;
@@ -736,23 +926,14 @@ async function to_candid_record_n27(_uploadFile: (file: ExternalBlob) => Promise
     sectionId: bigint;
 }> {
     return {
-        blob: await to_candid_ExternalBlob_n28(_uploadFile, _downloadFile, value.blob),
+        blob: await to_candid_ExternalBlob_n35(_uploadFile, _downloadFile, value.blob),
         name: value.name,
         description: value.description,
         fileSize: value.fileSize,
         sectionId: value.sectionId
     };
 }
-function to_candid_record_n3(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
-    proposed_top_up_amount?: bigint;
-}): {
-    proposed_top_up_amount: [] | [bigint];
-} {
-    return {
-        proposed_top_up_amount: value.proposed_top_up_amount ? candid_some(value.proposed_top_up_amount) : candid_none()
-    };
-}
-function to_candid_variant_n22(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: SortField): {
+function to_candid_variant_n27(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: SortField): {
     Name: null;
 } | {
     UploadDate: null;
@@ -763,7 +944,7 @@ function to_candid_variant_n22(_uploadFile: (file: ExternalBlob) => Promise<Uint
         UploadDate: null
     } : value;
 }
-function to_candid_variant_n24(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: SortOrder): {
+function to_candid_variant_n29(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: SortOrder): {
     Asc: null;
 } | {
     Desc: null;

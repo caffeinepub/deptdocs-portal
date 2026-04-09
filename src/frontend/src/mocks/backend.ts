@@ -1,5 +1,5 @@
 import type { Section, backendInterface } from "../backend";
-import { SortField, SortOrder, UserRole } from "../backend";
+import { AuditAction, SortField, SortOrder, UserRole } from "../backend";
 import type { ExternalBlob } from "../backend";
 
 class MockExternalBlob {
@@ -35,6 +35,7 @@ const builtInSections: Section[] = [
 let customSections: Section[] = [];
 let nextSectionId = BigInt(100);
 let mockAccentColour = "indigo";
+let mockAdminLimit = BigInt(10);
 
 const sampleDocuments = [
   {
@@ -42,7 +43,7 @@ const sampleDocuments = [
     name: "Annual Report 2024.pdf",
     description: "Comprehensive annual report covering department activities and financials for fiscal year 2024.",
     fileSize: BigInt(2048576),
-    sectionId: BigInt(1), // Reports
+    sectionId: BigInt(1),
     uploaderName: "Jane Smith",
     uploader: { toString: () => "principal-1" } as ReturnType<typeof import("@icp-sdk/core/principal").Principal.fromText>,
     uploadDate: BigInt(Date.now() - 7 * 24 * 60 * 60 * 1000) * BigInt(1000000),
@@ -53,7 +54,7 @@ const sampleDocuments = [
     name: "ISO 9001 Certificate.pdf",
     description: "Quality management system certification issued by the accreditation body.",
     fileSize: BigInt(512000),
-    sectionId: BigInt(0), // Certificates
+    sectionId: BigInt(0),
     uploaderName: "John Doe",
     uploader: { toString: () => "principal-2" } as ReturnType<typeof import("@icp-sdk/core/principal").Principal.fromText>,
     uploadDate: BigInt(Date.now() - 14 * 24 * 60 * 60 * 1000) * BigInt(1000000),
@@ -64,7 +65,7 @@ const sampleDocuments = [
     name: "HR Policy Manual v3.pdf",
     description: "Updated human resources policy manual effective from January 2024.",
     fileSize: BigInt(1024000),
-    sectionId: BigInt(3), // HR Policies
+    sectionId: BigInt(3),
     uploaderName: "Alice Johnson",
     uploader: { toString: () => "principal-3" } as ReturnType<typeof import("@icp-sdk/core/principal").Principal.fromText>,
     uploadDate: BigInt(Date.now() - 30 * 24 * 60 * 60 * 1000) * BigInt(1000000),
@@ -75,7 +76,7 @@ const sampleDocuments = [
     name: "Q3 Performance Review.pdf",
     description: "Third quarter performance review and key metrics summary.",
     fileSize: BigInt(768000),
-    sectionId: BigInt(1), // Reports
+    sectionId: BigInt(1),
     uploaderName: "Bob Williams",
     uploader: { toString: () => "principal-4" } as ReturnType<typeof import("@icp-sdk/core/principal").Principal.fromText>,
     uploadDate: BigInt(Date.now() - 60 * 24 * 60 * 60 * 1000) * BigInt(1000000),
@@ -86,7 +87,7 @@ const sampleDocuments = [
     name: "Safety Training Certificate.pdf",
     description: "Workplace safety training completion certificate for all staff.",
     fileSize: BigInt(256000),
-    sectionId: BigInt(0), // Certificates
+    sectionId: BigInt(0),
     uploaderName: "Carol Martinez",
     uploader: { toString: () => "principal-5" } as ReturnType<typeof import("@icp-sdk/core/principal").Principal.fromText>,
     uploadDate: BigInt(Date.now() - 90 * 24 * 60 * 60 * 1000) * BigInt(1000000),
@@ -97,7 +98,7 @@ const sampleDocuments = [
     name: "Department Budget Proposal.xlsx",
     description: "Budget proposal for the upcoming fiscal year including resource allocation.",
     fileSize: BigInt(384000),
-    sectionId: BigInt(2), // Other
+    sectionId: BigInt(2),
     uploaderName: "David Brown",
     uploader: { toString: () => "principal-6" } as ReturnType<typeof import("@icp-sdk/core/principal").Principal.fromText>,
     uploadDate: BigInt(Date.now() - 3 * 24 * 60 * 60 * 1000) * BigInt(1000000),
@@ -120,6 +121,8 @@ export const mockBackend: backendInterface = {
   _initializeAccessControl: async () => undefined,
 
   assignCallerUserRole: async (_user, _role) => undefined,
+
+  assignUserRole: async (_user, _role) => ({ __kind__: "ok", ok: null }),
 
   deleteDocument: async (id) => {
     mockDocuments = mockDocuments.filter((d) => d.id !== id);
@@ -206,7 +209,6 @@ export const mockBackend: backendInterface = {
     if (!section) {
       return { __kind__: "err", err: "Section not found." };
     }
-    // Move docs to "Other" (id 2)
     mockDocuments = mockDocuments.map((d) =>
       d.sectionId === id ? { ...d, sectionId: BigInt(2) } : d,
     );
@@ -223,6 +225,24 @@ export const mockBackend: backendInterface = {
     return { __kind__: "ok", ok: null };
   },
 
+  listUsers: async () => [
+    {
+      principal: { toString: () => "principal-1" } as ReturnType<typeof import("@icp-sdk/core/principal").Principal.fromText>,
+      name: "Jane Smith",
+      role: UserRole.admin,
+    },
+    {
+      principal: { toString: () => "principal-2" } as ReturnType<typeof import("@icp-sdk/core/principal").Principal.fromText>,
+      name: "Alice Johnson",
+      role: UserRole.user,
+    },
+    {
+      principal: { toString: () => "principal-3" } as ReturnType<typeof import("@icp-sdk/core/principal").Principal.fromText>,
+      name: "Bob Williams",
+      role: UserRole.user,
+    },
+  ],
+
   uploadDocument: async (input) => ({
     id: BigInt(Date.now()),
     name: input.name,
@@ -234,4 +254,13 @@ export const mockBackend: backendInterface = {
     uploadDate: BigInt(Date.now()) * BigInt(1000000),
     blob: input.blob,
   }),
+
+  listAuditLog: async () => [],
+
+  getAdminLimit: async () => mockAdminLimit,
+
+  setAdminLimit: async (newLimit) => {
+    mockAdminLimit = newLimit;
+    return { __kind__: "ok", ok: null };
+  },
 };

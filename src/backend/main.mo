@@ -4,13 +4,15 @@ import Principal "mo:core/Principal";
 import AccessControl "mo:caffeineai-authorization/access-control";
 import MixinAuthorization "mo:caffeineai-authorization/MixinAuthorization";
 import MixinObjectStorage "mo:caffeineai-object-storage/Mixin";
+import CommonTypes "types/common";
 import DocTypes "types/documents";
 import DocumentsMixin "mixins/documents-api";
 import ProfileMixin "mixins/profile-api";
 import SectionsMixin "mixins/sections-api";
-import Migration "migration";
+import UsersMixin "mixins/users-api";
 
-(with migration = Migration.run)
+
+
 actor {
   let accessControlState = AccessControl.initState();
   include MixinAuthorization(accessControlState);
@@ -29,8 +31,12 @@ actor {
   ]);
   let userProfiles = Map.empty<Principal, Text>();
   let accentColour = { var value : Text = "indigo" };
+  let auditLog = List.empty<CommonTypes.AuditLogEntry>();
+  let nextAuditId = { var value : Nat = 0 };
+  let adminLimit = { var value : Nat = 10 };
 
   include DocumentsMixin(accessControlState, documents, userProfiles);
   include SectionsMixin(accessControlState, sections, documents, accentColour);
   include ProfileMixin(accessControlState, userProfiles);
+  include UsersMixin(accessControlState, userProfiles, auditLog, nextAuditId, adminLimit);
 };

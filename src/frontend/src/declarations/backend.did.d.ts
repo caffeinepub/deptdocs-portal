@@ -10,6 +10,15 @@ import type { ActorMethod } from '@icp-sdk/core/agent';
 import type { IDL } from '@icp-sdk/core/candid';
 import type { Principal } from '@icp-sdk/core/principal';
 
+export type AuditAction = { 'RevokeAdmin' : null } |
+  { 'GrantAdmin' : null };
+export interface AuditLogEntry {
+  'id' : bigint,
+  'action' : AuditAction,
+  'targetPrincipal' : Principal,
+  'timestamp' : Timestamp,
+  'actorPrincipal' : Principal,
+}
 export interface Document {
   'id' : DocumentId,
   'uploaderName' : string,
@@ -83,6 +92,11 @@ export interface _SERVICE {
   '_immutableObjectStorageUpdateGatewayPrincipals' : ActorMethod<[], undefined>,
   '_initializeAccessControl' : ActorMethod<[], undefined>,
   'assignCallerUserRole' : ActorMethod<[Principal, UserRole], undefined>,
+  'assignUserRole' : ActorMethod<
+    [Principal, UserRole],
+    { 'ok' : null } |
+      { 'err' : string }
+  >,
   'createSection' : ActorMethod<
     [string, string],
     { 'ok' : Section } |
@@ -91,19 +105,26 @@ export interface _SERVICE {
   'deleteDocument' : ActorMethod<[DocumentId], boolean>,
   'deleteSection' : ActorMethod<[bigint], { 'ok' : null } | { 'err' : string }>,
   'getAccentColour' : ActorMethod<[], string>,
+  'getAdminLimit' : ActorMethod<[], bigint>,
   'getCallerUserProfile' : ActorMethod<[], [] | [{ 'name' : string }]>,
   'getCallerUserRole' : ActorMethod<[], UserRole>,
   'getDocument' : ActorMethod<[DocumentId], [] | [Document]>,
   'getUserProfile' : ActorMethod<[Principal], [] | [{ 'name' : string }]>,
   'isCallerAdmin' : ActorMethod<[], boolean>,
+  'listAuditLog' : ActorMethod<[], Array<AuditLogEntry>>,
   'listDocuments' : ActorMethod<[ListDocumentsFilter], Array<Document>>,
   'listSections' : ActorMethod<[], Array<Section>>,
+  'listUsers' : ActorMethod<
+    [],
+    Array<{ 'principal' : Principal, 'name' : string, 'role' : UserRole }>
+  >,
   'saveCallerUserProfile' : ActorMethod<[{ 'name' : string }], undefined>,
   'setAccentColour' : ActorMethod<
     [string],
     { 'ok' : null } |
       { 'err' : string }
   >,
+  'setAdminLimit' : ActorMethod<[bigint], { 'ok' : null } | { 'err' : string }>,
   'updateSection' : ActorMethod<
     [bigint, string, string],
     { 'ok' : Section } |

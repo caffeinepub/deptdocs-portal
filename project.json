@@ -1,23 +1,23 @@
 {
-  "overview": "A departmental document portal with secure login, private document uploads, and flexible section management. Users can organize documents across built-in categories and create their own custom sections.",
+  "overview": "A secure departmental document portal for ~500 staff with password-protected login, document uploads, category management, admin oversight with audit logging and configurable admin limits, dark mode, and customizable accent colors.",
   "features": [
-    "Secure login with role-based access",
-    "Private document uploads per user",
-    "Built-in categories: Certificates, Reports, Policies (HR, IT, Finance, Compliance, General), Other",
-    "Custom section creation, renaming, and deletion",
-    "Documents auto-moved to Other when a section is deleted",
-    "Dashboard with section filters and search",
-    "Admin view of all users' documents",
-    "Responsive mobile and desktop layout"
+    "Secure document upload and management",
+    "Role-based access control (admin vs. regular members)",
+    "Admin audit log tracking who granted or revoked admin access",
+    "Configurable admin count limit with enforcement",
+    "Dark/light mode toggle",
+    "Customizable accent color per department",
+    "Color-coded document sections",
+    "Admin member management panel"
   ],
   "category": "productivity",
   "tags": [
     "documents",
-    "file-management",
-    "departments",
-    "categories",
-    "organization",
-    "admin"
+    "portal",
+    "admin",
+    "audit-log",
+    "access-control",
+    "dark-mode"
   ],
-  "last_updated": "2026-04-08T00:47:22.616Z"
+  "last_updated": "2026-04-09T10:04:45.461Z"
 }

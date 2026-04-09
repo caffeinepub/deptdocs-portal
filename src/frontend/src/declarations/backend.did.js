@@ -45,6 +45,17 @@ export const Document = IDL.Record({
   'uploader' : IDL.Principal,
   'uploadDate' : Timestamp,
 });
+export const AuditAction = IDL.Variant({
+  'RevokeAdmin' : IDL.Null,
+  'GrantAdmin' : IDL.Null,
+});
+export const AuditLogEntry = IDL.Record({
+  'id' : IDL.Nat,
+  'action' : AuditAction,
+  'targetPrincipal' : IDL.Principal,
+  'timestamp' : Timestamp,
+  'actorPrincipal' : IDL.Principal,
+});
 export const SortField = IDL.Variant({
   'Name' : IDL.Null,
   'UploadDate' : IDL.Null,
@@ -93,6 +104,11 @@ export const idlService = IDL.Service({
   '_immutableObjectStorageUpdateGatewayPrincipals' : IDL.Func([], [], []),
   '_initializeAccessControl' : IDL.Func([], [], []),
   'assignCallerUserRole' : IDL.Func([IDL.Principal, UserRole], [], []),
+  'assignUserRole' : IDL.Func(
+      [IDL.Principal, UserRole],
+      [IDL.Variant({ 'ok' : IDL.Null, 'err' : IDL.Text })],
+      [],
+    ),
   'createSection' : IDL.Func(
       [IDL.Text, IDL.Text],
       [IDL.Variant({ 'ok' : Section, 'err' : IDL.Text })],
@@ -105,6 +121,7 @@ export const idlService = IDL.Service({
       [],
     ),
   'getAccentColour' : IDL.Func([], [IDL.Text], ['query']),
+  'getAdminLimit' : IDL.Func([], [IDL.Nat], ['query']),
   'getCallerUserProfile' : IDL.Func(
       [],
       [IDL.Opt(IDL.Record({ 'name' : IDL.Text }))],
@@ -118,12 +135,26 @@ export const idlService = IDL.Service({
       ['query'],
     ),
   'isCallerAdmin' : IDL.Func([], [IDL.Bool], ['query']),
+  'listAuditLog' : IDL.Func([], [IDL.Vec(AuditLogEntry)], ['query']),
   'listDocuments' : IDL.Func(
       [ListDocumentsFilter],
       [IDL.Vec(Document)],
       ['query'],
     ),
   'listSections' : IDL.Func([], [IDL.Vec(Section)], ['query']),
+  'listUsers' : IDL.Func(
+      [],
+      [
+        IDL.Vec(
+          IDL.Record({
+            'principal' : IDL.Principal,
+            'name' : IDL.Text,
+            'role' : UserRole,
+          })
+        ),
+      ],
+      ['query'],
+    ),
   'saveCallerUserProfile' : IDL.Func(
       [IDL.Record({ 'name' : IDL.Text })],
       [],
@@ -131,6 +162,11 @@ export const idlService = IDL.Service({
     ),
   'setAccentColour' : IDL.Func(
       [IDL.Text],
+      [IDL.Variant({ 'ok' : IDL.Null, 'err' : IDL.Text })],
+      [],
+    ),
+  'setAdminLimit' : IDL.Func(
+      [IDL.Nat],
       [IDL.Variant({ 'ok' : IDL.Null, 'err' : IDL.Text })],
       [],
     ),
@@ -182,6 +218,17 @@ export const idlFactory = ({ IDL }) => {
     'uploader' : IDL.Principal,
     'uploadDate' : Timestamp,
   });
+  const AuditAction = IDL.Variant({
+    'RevokeAdmin' : IDL.Null,
+    'GrantAdmin' : IDL.Null,
+  });
+  const AuditLogEntry = IDL.Record({
+    'id' : IDL.Nat,
+    'action' : AuditAction,
+    'targetPrincipal' : IDL.Principal,
+    'timestamp' : Timestamp,
+    'actorPrincipal' : IDL.Principal,
+  });
   const SortField = IDL.Variant({ 'Name' : IDL.Null, 'UploadDate' : IDL.Null });
   const SortOrder = IDL.Variant({ 'Asc' : IDL.Null, 'Desc' : IDL.Null });
   const ListDocumentsFilter = IDL.Record({
@@ -227,6 +274,11 @@ export const idlFactory = ({ IDL }) => {
     '_immutableObjectStorageUpdateGatewayPrincipals' : IDL.Func([], [], []),
     '_initializeAccessControl' : IDL.Func([], [], []),
     'assignCallerUserRole' : IDL.Func([IDL.Principal, UserRole], [], []),
+    'assignUserRole' : IDL.Func(
+        [IDL.Principal, UserRole],
+        [IDL.Variant({ 'ok' : IDL.Null, 'err' : IDL.Text })],
+        [],
+      ),
     'createSection' : IDL.Func(
         [IDL.Text, IDL.Text],
         [IDL.Variant({ 'ok' : Section, 'err' : IDL.Text })],
@@ -239,6 +291,7 @@ export const idlFactory = ({ IDL }) => {
         [],
       ),
     'getAccentColour' : IDL.Func([], [IDL.Text], ['query']),
+    'getAdminLimit' : IDL.Func([], [IDL.Nat], ['query']),
     'getCallerUserProfile' : IDL.Func(
         [],
         [IDL.Opt(IDL.Record({ 'name' : IDL.Text }))],
@@ -252,12 +305,26 @@ export const idlFactory = ({ IDL }) => {
         ['query'],
       ),
     'isCallerAdmin' : IDL.Func([], [IDL.Bool], ['query']),
+    'listAuditLog' : IDL.Func([], [IDL.Vec(AuditLogEntry)], ['query']),
     'listDocuments' : IDL.Func(
         [ListDocumentsFilter],
         [IDL.Vec(Document)],
         ['query'],
       ),
     'listSections' : IDL.Func([], [IDL.Vec(Section)], ['query']),
+    'listUsers' : IDL.Func(
+        [],
+        [
+          IDL.Vec(
+            IDL.Record({
+              'principal' : IDL.Principal,
+              'name' : IDL.Text,
+              'role' : UserRole,
+            })
+          ),
+        ],
+        ['query'],
+      ),
     'saveCallerUserProfile' : IDL.Func(
         [IDL.Record({ 'name' : IDL.Text })],
         [],
@@ -265,6 +332,11 @@ export const idlFactory = ({ IDL }) => {
       ),
     'setAccentColour' : IDL.Func(
         [IDL.Text],
+        [IDL.Variant({ 'ok' : IDL.Null, 'err' : IDL.Text })],
+        [],
+      ),
+    'setAdminLimit' : IDL.Func(
+        [IDL.Nat],
         [IDL.Variant({ 'ok' : IDL.Null, 'err' : IDL.Text })],
         [],
       ),

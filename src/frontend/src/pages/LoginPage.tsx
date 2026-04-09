@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   useGetCallerUserProfile,
+  useInitializeAccessControl,
   useSaveCallerUserProfile,
 } from "@/hooks/useDocuments";
 import { useInternetIdentity } from "@caffeineai/core-infrastructure";
@@ -29,6 +30,7 @@ export default function LoginPage() {
     isFetched,
   } = useGetCallerUserProfile();
   const saveProfile = useSaveCallerUserProfile();
+  const initAccessControl = useInitializeAccessControl();
 
   const isAuthenticated = !!identity;
   const isLoggingIn = loginStatus === "logging-in";
@@ -36,14 +38,32 @@ export default function LoginPage() {
     isAuthenticated && !profileLoading && isFetched && profile === null;
 
   useEffect(() => {
-    if (isAuthenticated && !profileLoading && isFetched && profile !== null) {
+    if (
+      isAuthenticated &&
+      loginStatus !== "logging-in" &&
+      !profileLoading &&
+      isFetched &&
+      profile !== null
+    ) {
       navigate({ to: "/dashboard" });
     }
-  }, [isAuthenticated, profileLoading, isFetched, profile, navigate]);
+  }, [
+    isAuthenticated,
+    loginStatus,
+    profileLoading,
+    isFetched,
+    profile,
+    navigate,
+  ]);
 
   const handleLogin = async () => {
     try {
       await login();
+      // Register the principal in access control immediately after login.
+      // This ensures getCallerUserProfile() and other guarded calls won't
+      // throw "User is not registered". Errors are ignored — already-registered
+      // users will hit a no-op on the backend.
+      await initAccessControl.mutateAsync();
     } catch (err) {
       console.error("Login error:", err);
     }

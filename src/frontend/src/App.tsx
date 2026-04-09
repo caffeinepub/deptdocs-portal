@@ -15,6 +15,7 @@ import { Suspense, createContext, lazy, useContext, useState } from "react";
 const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
 const UploadPage = lazy(() => import("@/pages/UploadPage"));
 const DocumentDetailPage = lazy(() => import("@/pages/DocumentDetailPage"));
+const MembersPage = lazy(() => import("@/pages/MembersPage"));
 
 // Search + section context for pages to read
 export interface SearchContextValue {
@@ -90,6 +91,12 @@ const documentDetailRoute = createRoute({
   component: DocumentDetailPage,
 });
 
+const membersRoute = createRoute({
+  getParentRoute: () => protectedLayoutRoute,
+  path: "/members",
+  component: MembersPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   protectedLayoutRoute.addChildren([
@@ -97,6 +104,7 @@ const routeTree = rootRoute.addChildren([
     dashboardRoute,
     uploadRoute,
     documentDetailRoute,
+    membersRoute,
   ]),
 ]);
 

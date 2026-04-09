@@ -1,8 +1,18 @@
 import { SectionManager } from "@/components/SectionManager";
-import { useDocumentCounts, useListSections } from "@/hooks/useDocuments";
+import {
+  useDocumentCounts,
+  useIsAdmin,
+  useListSections,
+} from "@/hooks/useDocuments";
 import { cn } from "@/lib/utils";
 import { Link, useLocation } from "@tanstack/react-router";
-import { FileText, LayoutDashboard, Settings2, Upload } from "lucide-react";
+import {
+  FileText,
+  LayoutDashboard,
+  Settings2,
+  Upload,
+  Users,
+} from "lucide-react";
 import { useState } from "react";
 
 interface SidebarProps {
@@ -31,12 +41,14 @@ export function Sidebar({
 }: SidebarProps) {
   const counts = useDocumentCounts();
   const { data: sections = [] } = useListSections();
+  const isAdmin = useIsAdmin();
   const location = useLocation();
   const [managerOpen, setManagerOpen] = useState(false);
 
   const isDashboard =
     location.pathname === "/dashboard" || location.pathname === "/";
   const isUpload = location.pathname === "/upload";
+  const isMembers = location.pathname === "/members";
 
   const builtInSections = sections.filter((s) => s.isBuiltIn);
   const customSections = sections.filter((s) => !s.isBuiltIn);
@@ -97,6 +109,22 @@ export function Sidebar({
               <Upload className="h-4 w-4 shrink-0" />
               Upload
             </Link>
+            {isAdmin && (
+              <Link
+                to="/members"
+                className={cn(
+                  "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
+                  isMembers
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                    : "text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground",
+                )}
+                data-ocid="nav-members"
+                onClick={onClose}
+              >
+                <Users className="h-4 w-4 shrink-0" />
+                Members
+              </Link>
+            )}
           </nav>
         </div>
 

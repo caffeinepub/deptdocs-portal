@@ -65,6 +65,19 @@ type Document =
    uploader: principal;
    uploaderName: text;
  };
+type AuditLogEntry = 
+ record {
+   action: AuditAction;
+   actorPrincipal: principal;
+   id: nat;
+   targetPrincipal: principal;
+   timestamp: Timestamp;
+ };
+type AuditAction = 
+ variant {
+   GrantAdmin;
+   RevokeAdmin;
+ };
 service : {
   _immutableObjectStorageBlobsAreLive: (hashes: vec blob) -> (vec bool) query;
   _immutableObjectStorageBlobsToDelete: () -> (vec blob) query;
@@ -77,6 +90,11 @@ service : {
   _immutableObjectStorageUpdateGatewayPrincipals: () -> ();
   _initializeAccessControl: () -> ();
   assignCallerUserRole: (user: principal, role: UserRole) -> ();
+  assignUserRole: (user: principal, role: UserRole) ->
+   (variant {
+      err: text;
+      ok;
+    });
   createSection: (name: text, color: text) ->
    (variant {
       err: text;
@@ -88,18 +106,30 @@ service : {
                                  ok;
                                });
   getAccentColour: () -> (text) query;
+  getAdminLimit: () -> (nat) query;
   getCallerUserProfile: () -> (opt record {name: text;}) query;
   getCallerUserRole: () -> (UserRole) query;
   getDocument: (id: DocumentId) -> (opt Document) query;
   getUserProfile: (user: principal) -> (opt record {name: text;}) query;
   isCallerAdmin: () -> (bool) query;
+  listAuditLog: () -> (vec AuditLogEntry) query;
   listDocuments: (filter: ListDocumentsFilter) -> (vec Document) query;
   listSections: () -> (vec Section) query;
+  listUsers: () ->
+   (vec record {
+          name: text;
+          "principal": principal;
+          role: UserRole;
+        }) query;
   saveCallerUserProfile: (profile: record {name: text;}) -> ();
   setAccentColour: (colour: text) -> (variant {
                                         err: text;
                                         ok;
                                       });
+  setAdminLimit: (newLimit: nat) -> (variant {
+                                       err: text;
+                                       ok;
+                                     });
   updateSection: (id: nat, name: text, color: text) ->
    (variant {
       err: text;

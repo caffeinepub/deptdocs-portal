@@ -8,7 +8,7 @@ interface ProtectedRouteProps {
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
   const { identity, loginStatus } = useInternetIdentity();
 
-  if (loginStatus === "idle" || loginStatus === "logging-in") {
+  if (loginStatus === "logging-in") {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3">

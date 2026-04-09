@@ -1,4 +1,5 @@
 export type {
+  AuditLogEntry,
   Document,
   DocumentId,
   DocumentInput,
@@ -6,7 +7,7 @@ export type {
   Section,
   Timestamp,
 } from "../backend";
-export { SortField, SortOrder, UserRole } from "../backend";
+export { AuditAction, SortField, SortOrder, UserRole } from "../backend";
 
 export interface UserProfile {
   name: string;

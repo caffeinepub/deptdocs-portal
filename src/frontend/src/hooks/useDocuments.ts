@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createActor } from "../backend";
 import { SortField, SortOrder, UserRole } from "../backend";
 import type {
+  AuditLogEntry,
   Document,
   DocumentInput,
   ListDocumentsFilter,
@@ -24,10 +25,16 @@ export function useGetCallerUserProfile() {
     queryKey: ["currentUserProfile"],
     queryFn: async () => {
       if (!actor) throw new Error("Actor not available");
-      return actor.getCallerUserProfile();
+      try {
+        return await actor.getCallerUserProfile();
+      } catch {
+        // User not yet registered in access control — treat as no profile
+        return null;
+      }
     },
     enabled: !!actor && !actorFetching,
     retry: false,
+    staleTime: 5 * 60_000,
   });
 
   return {
@@ -35,6 +42,21 @@ export function useGetCallerUserProfile() {
     isLoading: actorFetching || query.isLoading,
     isFetched: !!actor && query.isFetched,
   };
+}
+
+export function useInitializeAccessControl() {
+  const { actor } = useBackendActor();
+
+  return useMutation({
+    mutationFn: async () => {
+      if (!actor) throw new Error("Actor not available");
+      try {
+        await actor._initializeAccessControl();
+      } catch {
+        // Silently ignore — user may already be registered
+      }
+    },
+  });
 }
 
 export function useSaveCallerUserProfile() {
@@ -257,6 +279,108 @@ export function useSetAccentColour() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["accentColour"] });
+    },
+  });
+}
+
+export interface UserEntry {
+  principal: string;
+  name: string;
+  role: UserRole;
+}
+
+/** Fetches all registered portal users (admin only). */
+export function useListUsers() {
+  const { actor, isFetching: actorFetching } = useBackendActor();
+
+  return useQuery<UserEntry[]>({
+    queryKey: ["users"],
+    queryFn: async () => {
+      if (!actor) return [];
+      const users = await actor.listUsers();
+      return users.map((u) => ({
+        principal: u.principal.toString(),
+        name: u.name,
+        role: u.role,
+      }));
+    },
+    enabled: !!actor && !actorFetching,
+    staleTime: 30_000,
+  });
+}
+
+/** Mutation to assign a role to a user (admin only). */
+export function useAssignUserRole() {
+  const { actor } = useBackendActor();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      principal,
+      role,
+    }: {
+      principal: string;
+      role: UserRole;
+    }) => {
+      if (!actor) throw new Error("Actor not available");
+      const { Principal } = await import("@icp-sdk/core/principal");
+      const result = await actor.assignUserRole(
+        Principal.fromText(principal),
+        role,
+      );
+      if (result.__kind__ === "err") throw new Error(result.err);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      queryClient.invalidateQueries({ queryKey: ["auditLog"] });
+    },
+  });
+}
+
+/** Fetches audit log entries (admin only, newest-first). */
+export function useListAuditLog() {
+  const { actor, isFetching: actorFetching } = useBackendActor();
+  const isAdmin = useIsAdmin();
+
+  return useQuery<AuditLogEntry[]>({
+    queryKey: ["auditLog"],
+    queryFn: async () => {
+      if (!actor) return [];
+      return actor.listAuditLog();
+    },
+    enabled: !!actor && !actorFetching && isAdmin,
+    staleTime: 30_000,
+  });
+}
+
+/** Fetches the current admin limit. */
+export function useGetAdminLimit() {
+  const { actor, isFetching: actorFetching } = useBackendActor();
+
+  return useQuery<bigint>({
+    queryKey: ["adminLimit"],
+    queryFn: async () => {
+      if (!actor) return BigInt(10);
+      return actor.getAdminLimit();
+    },
+    enabled: !!actor && !actorFetching,
+    staleTime: 60_000,
+  });
+}
+
+/** Mutation to update the admin limit (admin only). */
+export function useSetAdminLimit() {
+  const { actor } = useBackendActor();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (newLimit: bigint) => {
+      if (!actor) throw new Error("Actor not available");
+      const result = await actor.setAdminLimit(newLimit);
+      if (result.__kind__ === "err") throw new Error(result.err);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["adminLimit"] });
     },
   });
 }
