@@ -70,7 +70,7 @@ const protectedLayoutRoute = createRoute({
 const indexRoute = createRoute({
   getParentRoute: () => protectedLayoutRoute,
   path: "/",
-  component: () => <Navigate to="/dashboard" />,
+  component: () => <Navigate to="/dashboard" replace />,
 });
 
 const dashboardRoute = createRoute({

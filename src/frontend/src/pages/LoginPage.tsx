@@ -24,6 +24,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const [nameInput, setNameInput] = useState("");
   const [savingName, setSavingName] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const {
     data: profile,
     isLoading: profileLoading,
@@ -33,7 +34,6 @@ export default function LoginPage() {
   const initAccessControl = useInitializeAccessControl();
 
   const isAuthenticated = !!identity;
-  const isLoggingIn = loginStatus === "logging-in";
   const showNameForm =
     isAuthenticated && !profileLoading && isFetched && profile === null;
 
@@ -45,7 +45,7 @@ export default function LoginPage() {
       isFetched &&
       profile !== null
     ) {
-      navigate({ to: "/dashboard" });
+      navigate({ to: "/dashboard", replace: true });
     }
   }, [
     isAuthenticated,
@@ -57,15 +57,32 @@ export default function LoginPage() {
   ]);
 
   const handleLogin = async () => {
+    if (isLoading) return;
+    setIsLoading(true);
+
+    // Safety timeout: reset loading state after 15s if something stalls
+    const timeoutId = setTimeout(() => {
+      setIsLoading(false);
+      toast.error("Login timed out. Please try again.");
+    }, 15000);
+
     try {
       await login();
       // Register the principal in access control immediately after login.
       // This ensures getCallerUserProfile() and other guarded calls won't
-      // throw "User is not registered". Errors are ignored — already-registered
-      // users will hit a no-op on the backend.
-      await initAccessControl.mutateAsync();
+      // throw "User is not registered". Already-registered users hit a no-op.
+      try {
+        await initAccessControl.mutateAsync();
+      } catch (initErr) {
+        // Ignore — user may already be registered
+        console.warn("initAccessControl:", initErr);
+      }
     } catch (err) {
+      // User cancelled the II popup or another error — reset quietly
       console.error("Login error:", err);
+    } finally {
+      clearTimeout(timeoutId);
+      setIsLoading(false);
     }
   };
 
@@ -75,7 +92,7 @@ export default function LoginPage() {
     setSavingName(true);
     try {
       await saveProfile.mutateAsync({ name: nameInput.trim() });
-      navigate({ to: "/dashboard" });
+      navigate({ to: "/dashboard", replace: true });
     } catch {
       toast.error("Failed to save name. Please try again.");
     } finally {
@@ -155,10 +172,10 @@ export default function LoginPage() {
                 className="w-full"
                 size="lg"
                 onClick={handleLogin}
-                disabled={isLoggingIn}
+                disabled={isLoading}
                 data-ocid="login-btn"
               >
-                {isLoggingIn ? (
+                {isLoading ? (
                   <>
                     <span className="mr-2 inline-block h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent" />
                     Signing in…
